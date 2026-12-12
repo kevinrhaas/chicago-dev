@@ -117,6 +117,20 @@ jobs:
           done
           [ "$fail" -eq 0 ] && echo "JS OK"
 
+      # T-4165 (A1): Pages' ETag is the file's mtime and size, and every deploy wrote every
+      # file afresh (the assembler's copy drops times too), so after each dev merge a return
+      # visit re-downloaded the whole year. Each file's mtime is set from its own bytes, LAST:
+      # an unchanged file keeps its ETag and is answered 304. Dev's own tool; never fatal.
+      - name: Keep unchanged files' cache tags across deploys (T-4165)
+        if: steps.want.outputs.run == 'true'
+        run: |
+          tool="$RUNNER_TEMP/src/chicago/4d/tools/stamp_stable_mtimes.mjs"
+          if [ -f "$tool" ]; then
+            node "$tool" site || echo "::warning::stable mtimes not stamped; return visits re-download after this deploy"
+          else
+            echo "dev has no stamp_stable_mtimes.mjs yet; skipping"
+          fi
+
       - uses: actions/configure-pages@v5
         if: steps.want.outputs.run == 'true'
       - uses: actions/upload-pages-artifact@v3
